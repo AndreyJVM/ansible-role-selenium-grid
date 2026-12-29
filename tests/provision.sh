@@ -11,3 +11,13 @@ grep -Eq '^localhost +: .*changed=0 +unreachable=0 +failed=0 .*ignored=0' /tmp/g
   echo 'Second run must complete without changes or ignored errors' >&2
   exit 1
 }
+
+# Compose must preserve the bcrypt dollar signs from the rendered .env file.
+cd /opt/ui-tests-infra
+docker compose config --format json | python3 -c '
+import json, pathlib, sys
+labels = json.load(sys.stdin)["services"]["selenium-hub"]["labels"]
+entry = pathlib.Path(".htpasswd").read_text().strip()
+if not entry.startswith("admin:$2") or labels["traefik.http.middlewares.auth.basicauth.users"].replace("$$", "$") != entry:
+    sys.exit("Compose did not preserve the Basic Auth entry")
+'

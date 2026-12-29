@@ -137,6 +137,7 @@ The following default variables are defined in [`defaults/main.yml`](defaults/ma
 | Variable | Default Value | Description |
 | :--- | :--- | :--- |
 | `selenium_grid_deploy_user` | `"deployer"` | Non-root system user created for Docker and deployments |
+| `selenium_grid_manage_services` | `true` | Manage host timezone, Chrony, Fail2Ban, SSH restarts and Compose runtime. Set to false only in disposable test containers. |
 | `selenium_grid_timezone` | `"UTC"` | Server system timezone |
 | `selenium_grid_ssh_port` | `22` | SSH port configured on the host |
 | `selenium_grid_project_path` | `"/opt/ui-tests-infra"` | Destination directory on the server for Grid files |
@@ -161,7 +162,7 @@ If you want to customize the deployment without interactive prompts, specify var
   become: yes
   vars:
     basic_user: "qa_admin"
-    basic_password: "SuperSecretPassword123!"
+    basic_password: "{{ vault_grid_password }}"  # Supply via Ansible Vault
     domain_name: "selenium.my-domain.com"
     acme_email: "admin@my-domain.com"
     selenium_grid_project_path: "/opt/custom-grid"
@@ -175,7 +176,7 @@ If you want to customize the deployment without interactive prompts, specify var
 
 If you manually modify the configuration files inside the role (e.g., adding new browser nodes to `docker-compose.yml`), you do not need to run the full server initialization again.
 
-Use the `update` tag to quickly push configuration changes and restart the containers. Since `root` login is automatically disabled after the first run for security reasons, execute this as the `deployer` user:
+Use the `update` tag to copy the Compose and node configuration, validate it and reconcile the services. Run the full role to change credentials or regenerate `.env`. Since `root` login is automatically disabled after the first run for security reasons, execute this as the `deployer` user:
 
 ```bash
 ansible-playbook -i "192.168.1.100," -u deployer deploy-grid.yml --tags update
@@ -227,26 +228,35 @@ For detailed options and instructions, see [`examples/selectel/README.md`](examp
 
 ## Testing the Role (Testcontainers & CI)
 
-This repository includes automated infrastructure tests based on **Testcontainers** and **JUnit 5** located in [`src/test/java/infra/VdsSetupTest.java`](src/test/java/infra/VdsSetupTest.java). The test suite spins up isolated privileged Docker containers simulating clean OS installations (Ubuntu 22.04 LTS and Ubuntu 24.04 LTS), executes the Ansible role, and validates:
-- Timezone configuration (UTC) & Chrony NTP service
-- Creation of non-root `deployer` user with `sudo` and `docker` groups
-- SSH hardening and authorized keys permissions (`0600`)
-- Docker CLI installation and service readiness
-- UFW firewall activation and rule configuration
-- Selenium Grid 4 and Traefik configuration files deployment
+[CI](.github/workflows/ci.yml) runs on pushes and pull requests to `main` and on manual dispatch.
 
-To run the infrastructure tests locally:
+| Check | Evidence |
+| --- | --- |
+| YAML and Ansible | Both linters must pass. |
+| Terraform | Formatting and validation for Proxmox and Selectel. No infrastructure is created. |
+| Trivy | High and critical findings in the filesystem scan fail CI. |
+| Testcontainers | Two runs per Ubuntu image (22.04 and 24.04). The second run must report zero changes, failures and ignored errors. |
+| WebDriver | The repository's hub and a dedicated Chrome node create a session, open a local page, verify its title and close the session. |
+
+### Provisioning
+
+Use JDK 21, Maven and a disposable Linux Docker host with privileged containers enabled.
+Run `mvn -B test` from the repository root. The [test playbook](tests/test.yml) is for disposable containers only. It modifies users, firewall rules and SSH configuration.
+
+The [JUnit suite](src/test/java/infra/VdsSetupTest.java) checks package installation, group membership, SSH key permissions, UFW and deployed files. The role runs `docker compose config --quiet` even when service management is off. These containers have no init system. Host service startup and timezone changes require a VM for verification.
+
+### Browser session
+
+On a disposable Docker host with Compose v2 and Python 3, run the following from the repository root.
+
 ```bash
-mvn test
+export COMPOSE_FILE=files/selenium_grid_4/docker-compose.yml:tests/compose.smoke.yml
+docker compose up -d --wait --wait-timeout 120 selenium-hub chrome
+python3 tests/smoke.py
+docker compose down --volumes
 ```
 
-### Continuous Integration (GitHub Actions)
-
-Every push and pull request triggers [`.github/workflows/ci.yml`](.github/workflows/ci.yml) consisting of:
-1. **Linting & Syntax Check:** `yamllint` and `ansible-lint`.
-2. **Terraform Format & Validation:** `terraform fmt -check` and `terraform validate` across both `examples/proxmox` and `examples/selectel` modules.
-3. **DevSecOps Security Audit:** `aquasecurity/trivy-action` scanning configurations and filesystem for vulnerabilities.
-4. **Integration Testing:** Execution of the full Testcontainers test suite on clean Ubuntu environments.
+The test binds the hub to loopback only. It checks browser routing independently of DNS, ACME, Traefik and dynamic Docker node provisioning. Validate those components separately on a staging server before deploying.
 
 ## Integration with Java (WebDriver Factory)
 

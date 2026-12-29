@@ -19,7 +19,7 @@
   when: selenium_grid_auth_file.stat.exists
   register: selenium_grid_verify
   changed_when: false
-  failed_when: selenium_grid_verify.rc not in [0, 3, 6]
+  failed_when: selenium_grid_verify.rc not in [0, 3]
   no_log: true
 
 - name: Generate a bcrypt entry only when credentials change

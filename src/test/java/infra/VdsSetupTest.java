@@ -108,7 +108,7 @@ public class VdsSetupTest {
             assertTrue(sshKeyCheck.getStdout().contains("test-key"), "Содержимое authorized_keys должно совпадать с исходным");
 
             ExecResult sshPermCheck = linuxContainer.execInContainer("stat", "-c", "%a", "/home/deployer/.ssh/authorized_keys");
-            assertTrue(sshPermCheck.getStdout().trim().endsWith("600"), "Права на файл authorized_keys должны быть 600");
+            assertEquals("600", sshPermCheck.getStdout().trim(), "Права на файл authorized_keys должны быть 600");
         }
 
         @Test
@@ -116,7 +116,10 @@ public class VdsSetupTest {
         void shouldDeployGridConfiguration() throws Exception {
             ExecResult envCheck = linuxContainer.execInContainer("test", "-f", "/opt/ui-tests-infra/.env");
             assertEquals(0, envCheck.getExitCode(), "Файл .env должен существовать");
-            
+
+            ExecResult envMode = linuxContainer.execInContainer("stat", "-c", "%a", "/opt/ui-tests-infra/.env");
+            assertEquals("600", envMode.getStdout().trim(), "Права на файл .env должны быть 600");
+
             ExecResult composeCheck = linuxContainer.execInContainer("test", "-f", "/opt/ui-tests-infra/docker-compose.yml");
             assertEquals(0, composeCheck.getExitCode(), "Файл docker-compose.yml должен существовать");
         }
@@ -141,6 +144,10 @@ public class VdsSetupTest {
             ExecResult ufwCheck = linuxContainer.execInContainer("ufw", "status");
             assertEquals(0, ufwCheck.getExitCode(), "Команда ufw status должна отрабатывать без ошибок");
             assertTrue(ufwCheck.getStdout().contains("Status: active"), "UFW должен быть в состоянии active");
+            for (int port : new int[]{22, 80, 443}) {
+                assertTrue(ufwCheck.getStdout().lines().anyMatch(line ->
+                        line.startsWith(port + "/tcp") && line.contains("ALLOW")), "Missing firewall rule for " + port);
+            }
         }
     }
 }

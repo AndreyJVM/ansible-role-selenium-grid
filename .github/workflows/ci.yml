@@ -26,14 +26,13 @@ jobs:
       - name: Install Linting Tools
         run: |
           python -m pip install --upgrade pip
-          pip install yamllint ansible ansible-lint
+          python -m pip install -r .github/requirements-ci.txt
 
       - name: Run Yamllint
         run: yamllint -c .yamllint.yml .
 
       - name: Run Ansible Lint
-        run: ansible-lint --version && ansible-lint .
-
+        run: ansible-lint .
 
   terraform:
     name: Terraform Format & Validation
@@ -63,20 +62,20 @@ jobs:
           terraform validate
 
   security:
-    name: DevSecOps Security Scan
+    name: Trivy filesystem scan
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
 
-      - name: Run Trivy vulnerability & misconfiguration scanner
+      - name: Run Trivy filesystem scanner
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: 'fs'
           scan-ref: '.'
           format: 'table'
           severity: 'CRITICAL,HIGH'
-          exit-code: '0'
+          exit-code: '1'
 
   testcontainers:
     name: Testcontainers Integration Tests
