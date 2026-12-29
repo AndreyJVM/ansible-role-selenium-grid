@@ -20,4 +20,4 @@
       private: no
 
   roles:
-    - role: ..
+    - role: "{{ playbook_dir | dirname }}"

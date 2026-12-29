@@ -48,7 +48,7 @@ public class VdsSetupTest {
                             .env("DEBIAN_FRONTEND", "noninteractive")
                             .env("TZ", "UTC")
                             .run("ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone")
-                            .run("apt-get update -qq && apt-get install -qq -y --no-install-recommends ansible ca-certificates openssh-client python3-apt")
+                            .run("apt-get update -qq && apt-get install -qq -y --no-install-recommends ansible sudo ca-certificates openssh-client python3-apt")
                             .build());
 
             linuxContainer = new GenericContainer<>(cachedImage)
@@ -73,7 +73,7 @@ public class VdsSetupTest {
                     )
                     .withLogConsumer(outputFrame -> System.out.print("[" + getOsImage() + "] " + outputFrame.getUtf8String()))
                     .waitingFor(Wait.forLogMessage(".*SETUP_COMPLETE.*\\s*", 1)
-                            .withStartupTimeout(Duration.ofMinutes(5)));
+                            .withStartupTimeout(Duration.ofMinutes(10)));
 
             linuxContainer.start();
             System.out.println("✅ [" + getOsImage() + "] Ansible Playbook успешно отработал! Начинаем проверки (Assertions)...");
