@@ -58,16 +58,10 @@ public class VdsSetupTest {
                             "/tmp/ansible-role-selenium-grid"
                     )
                     .withCommand("bash", "-c",
-                            // 1. Создаем заглушку для systemctl
-                            "printf '#!/bin/bash\\necho \"[MOCK systemctl] $@\"\\nexit 0\\n' > /usr/local/bin/systemctl && " +
-                            "chmod +x /usr/local/bin/systemctl && " +
-                            
-                            // 2. Фейковый SSH-ключ у root
+                            // Фейковый SSH-ключ у root
                             "mkdir -p /root/.ssh && echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5 test-key' > /root/.ssh/authorized_keys && " +
-                            
-                            // 3. Запускаем Ansible Playbook локально
-                            "ansible-playbook -c local -i localhost, -e \"basic_user=admin basic_password=pass domain_name=test.local acme_email=test@test.local\" /tmp/ansible-role-selenium-grid/tests/test.yml && " +
-                            
+
+                            "bash /tmp/ansible-role-selenium-grid/tests/provision.sh && " +
                             "echo 'SETUP_COMPLETE' && " +
                             "sleep infinity"
                     )
@@ -87,7 +81,7 @@ public class VdsSetupTest {
         }
 
         @Test
-        @DisplayName("1. Часовой пояс установлен в UTC и служба Chrony активна")
+        @DisplayName("1. Часовой пояс установлен в UTC и Chrony установлен")
         void shouldConfigureTimezoneAndChrony() throws Exception {
             ExecResult tzCheck = linuxContainer.execInContainer("cat", "/etc/timezone");
             assertEquals(0, tzCheck.getExitCode(), "Файл /etc/timezone должен существовать");
@@ -142,7 +136,7 @@ public class VdsSetupTest {
         }
 
         @Test
-        @DisplayName("6. Firewall UFW включен и настроены правила по умолчанию")
+        @DisplayName("6. Firewall UFW включен")
         void shouldConfigureUfwFirewall() throws Exception {
             ExecResult ufwCheck = linuxContainer.execInContainer("ufw", "status");
             assertEquals(0, ufwCheck.getExitCode(), "Команда ufw status должна отрабатывать без ошибок");

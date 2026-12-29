@@ -1,10 +1,10 @@
-﻿galaxy_info:
+galaxy_info:
   author: AndreyJVM
   role_name: selenium_grid_secure
   description: Secure deployment of Selenium Grid 4 with Traefik, Let's Encrypt, and Basic Auth.
   company: ""
   license: MIT
-  min_ansible_version: 2.9
+  min_ansible_version: "2.10"
   platforms:
     - name: Ubuntu
       versions:

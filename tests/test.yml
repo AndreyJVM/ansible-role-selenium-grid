@@ -1,8 +1,11 @@
-﻿---
+---
 - name: Test playbook for the role
   hosts: localhost
   connection: local
   become: yes
+
+  vars:
+    selenium_grid_manage_services: false
 
   vars_prompt:
     - name: basic_user

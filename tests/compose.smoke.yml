@@ -1,0 +1,15 @@
+services:
+  selenium-hub:
+    ports:
+      - "127.0.0.1:4444:4444"
+  chrome:
+    image: selenium/node-chrome:${SELENIUM_VERSION:-4.20.0}
+    shm_size: 2gb
+    environment:
+      SE_EVENT_BUS_HOST: selenium-hub
+      SE_EVENT_BUS_PUBLISH_PORT: 4442
+      SE_EVENT_BUS_SUBSCRIBE_PORT: 4443
+    networks: [grid_network]
+    depends_on:
+      selenium-hub:
+        condition: service_healthy

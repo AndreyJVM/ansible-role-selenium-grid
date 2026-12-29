@@ -10,3 +10,7 @@
 
 - name: Deploy Selenium Grid
   ansible.builtin.import_tasks: selenium.yml
+
+- name: Refresh an existing deployment on explicit request
+  ansible.builtin.import_tasks: update.yml
+  tags: [never, update]

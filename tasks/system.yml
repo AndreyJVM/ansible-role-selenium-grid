@@ -30,15 +30,14 @@
 - name: Set timezone
   community.general.timezone:
     name: "{{ selenium_grid_timezone }}"
-  # В Docker-контейнерах нет доступа к hwclock, часто падает с ошибкой.
-  # На реальных VDS работает стабильно.
-  ignore_errors: yes
+  when: selenium_grid_manage_services | bool
 
 - name: Ensure Chrony is running
   ansible.builtin.service:
     name: chrony
     state: started
     enabled: yes
+  when: selenium_grid_manage_services | bool
 
 - name: Create service user
   ansible.builtin.user:
@@ -70,4 +69,3 @@
     group: "{{ selenium_grid_deploy_user }}"
     mode: '0600'
     remote_src: yes
-  ignore_errors: yes

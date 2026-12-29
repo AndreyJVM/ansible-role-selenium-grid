@@ -5,15 +5,19 @@
     dest: "{{ selenium_grid_project_path }}/"
     owner: "{{ selenium_grid_deploy_user }}"
     group: "{{ selenium_grid_deploy_user }}"
+    mode: '0644'
+    directory_mode: '0755'
 
-- name: Ensure proper ownership of project directory
-  ansible.builtin.file:
-    path: "{{ selenium_grid_project_path }}"
-    owner: "{{ selenium_grid_deploy_user }}"
-    group: "{{ selenium_grid_deploy_user }}"
-    recurse: yes
-
-- name: Restart Docker Compose services
-  ansible.builtin.shell: docker compose -f docker-compose.yml up -d --force-recreate
+- name: Validate the rendered configuration before starting services
+  ansible.builtin.command: docker compose config --quiet
   args:
     chdir: "{{ selenium_grid_project_path }}"
+  changed_when: false
+
+- name: Reconcile Compose services and wait for startup
+  ansible.builtin.command: docker compose up -d --wait --wait-timeout 120
+  args:
+    chdir: "{{ selenium_grid_project_path }}"
+  register: selenium_grid_compose
+  changed_when: "'Started' in selenium_grid_compose.stderr or 'Created' in selenium_grid_compose.stderr"
+  when: selenium_grid_manage_services | bool

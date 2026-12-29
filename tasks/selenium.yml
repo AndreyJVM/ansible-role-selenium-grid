@@ -7,26 +7,45 @@
     group: "{{ selenium_grid_deploy_user }}"
     mode: '0755'
 
-- name: Generate htpasswd hash for basic auth
-  ansible.builtin.shell: >
-    htpasswd -nb {{ basic_user }} '{{ basic_password }}' | sed -e 's/\$/$$/g'
-  register: htpasswd_hash
+- name: Check the existing Basic Auth entry
+  ansible.builtin.stat:
+    path: "{{ selenium_grid_project_path }}/.htpasswd"
+  register: selenium_grid_auth_file
+
+- name: Verify the existing password without exposing it in process arguments
+  ansible.builtin.command:
+    argv: [htpasswd, -vi, "{{ selenium_grid_project_path }}/.htpasswd", "{{ basic_user }}"]
+    stdin: "{{ basic_password }}"
+  when: selenium_grid_auth_file.stat.exists
+  register: selenium_grid_verify
+  changed_when: false
+  failed_when: selenium_grid_verify.rc not in [0, 3, 6]
+  no_log: true
+
+- name: Generate a bcrypt entry only when credentials change
+  ansible.builtin.command:
+    argv: [htpasswd, -niB, "{{ basic_user }}"]
+    stdin: "{{ basic_password }}"
+  when: not selenium_grid_auth_file.stat.exists or selenium_grid_verify.rc != 0
+  register: selenium_grid_entry
   changed_when: false
   no_log: true
 
-- name: Copy Grid configuration
+- name: Store the single active account
   ansible.builtin.copy:
-    src: selenium_grid_4/
-    dest: "{{ selenium_grid_project_path }}/"
-    owner: "{{ selenium_grid_deploy_user }}"
-    group: "{{ selenium_grid_deploy_user }}"
+    dest: "{{ selenium_grid_project_path }}/.htpasswd"
+    content: "{{ selenium_grid_entry.stdout }}\n"
+    owner: root
+    group: root
+    mode: '0600'
+  when: selenium_grid_entry is not skipped
+  no_log: true
 
-- name: Ensure proper ownership of project directory
-  ansible.builtin.file:
-    path: "{{ selenium_grid_project_path }}"
-    owner: "{{ selenium_grid_deploy_user }}"
-    group: "{{ selenium_grid_deploy_user }}"
-    recurse: yes
+- name: Read the active Basic Auth entry
+  ansible.builtin.slurp:
+    src: "{{ selenium_grid_project_path }}/.htpasswd"
+  register: selenium_grid_auth
+  no_log: true
 
 - name: Template .env file
   ansible.builtin.template:
@@ -35,9 +54,7 @@
     owner: "{{ selenium_grid_deploy_user }}"
     group: "{{ selenium_grid_deploy_user }}"
     mode: '0600'
+  no_log: true
 
-- name: Start Docker Compose services
-  ansible.builtin.shell: docker compose -f docker-compose.yml up -d
-  args:
-    chdir: "{{ selenium_grid_project_path }}"
-  ignore_errors: yes
+- name: Apply Grid configuration
+  ansible.builtin.import_tasks: update.yml
